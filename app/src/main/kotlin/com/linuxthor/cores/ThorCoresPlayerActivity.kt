@@ -108,15 +108,15 @@ class ThorCoresPlayerActivity : ComponentActivity() {
         sramFile = File(savesDir, "$safeKey.srm")
         stateFile = File(savesDir, "$safeKey.state")
 
-        val coreFile = File(applicationInfo.nativeLibraryDir, coreFileName)
+        val coreFile = resolveSafeCoreFile(coreFileName)
         val isArcadeCore = coreFileName.contains("mame") || coreFileName.contains("fbneo")
         analogToDpad = !coreFileName.contains("mupen64")
 
         val sourceFile = resolveAccessibleSourceFile(romPath, romUri, romFileName, safeKey)
         val playableRom = sourceFile?.let { resolvePlayableRom(it, extractZip = !isArcadeCore) }
 
-        if (!coreFile.exists()) {
-            errorMessage = "Missing core in LinuxThor Cores pack: $coreFileName"
+        if (coreFile == null || !coreFile.exists()) {
+            errorMessage = "Missing or invalid core in LinuxThor Cores pack: $coreFileName"
         } else if (playableRom == null || !playableRom.exists()) {
             errorMessage = "Could not open ROM file."
         } else {
@@ -200,6 +200,19 @@ class ThorCoresPlayerActivity : ComponentActivity() {
             )
             receiverRegistered = true
         }
+    }
+
+    /**
+     * Strictly validates that [coreFileName] is a plain libretro core filename located inside
+     * this APK's own nativeLibraryDir (blocking path traversal from external intents).
+     */
+    private fun resolveSafeCoreFile(coreFileName: String): File? {
+        if (!SAFE_CORE_NAME_REGEX.matches(coreFileName)) return null
+        val nativeDir = runCatching { File(applicationInfo.nativeLibraryDir).canonicalFile }.getOrNull()
+            ?: return null
+        val candidate = runCatching { File(nativeDir, coreFileName).canonicalFile }.getOrNull()
+            ?: return null
+        return candidate.takeIf { it.parentFile == nativeDir && it.isFile }
     }
 
     /**
@@ -420,6 +433,8 @@ class ThorCoresPlayerActivity : ComponentActivity() {
         private const val EXTRA_CORE_NAME = "core_name"
         private const val EXTRA_GAME_ID = "game_id"
         private const val EXTRA_GAME_TITLE = "game_title"
+
+        private val SAFE_CORE_NAME_REGEX = Regex("^lib[a-z0-9_]+_libretro_android\\.so$")
 
         private val ROM_EXTENSIONS = setOf(
             "gba", "sfc", "smc", "nes", "unf", "fds", "gb", "gbc", "md", "gen", "smd", "bin",

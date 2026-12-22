@@ -12,5 +12,7 @@ keystore.properties
 *.jks
 *.keystore
 *.apk
+__pycache__/
+*.pyc
 # Downloaded Libretro cores are fetched during build/CI
 app/src/main/jniLibs/arm64-v8a/*.so
