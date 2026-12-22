@@ -26,7 +26,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Check Libretro Buildbot for newer cores
         id: check
@@ -44,7 +44,7 @@ jobs:
 
       - name: Set up Gradle
         if: steps.check.outputs.needs_release == 'true'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Download latest arm64-v8a Libretro cores
         if: steps.check.outputs.needs_release == 'true'
