@@ -1,0 +1,69 @@
+{
+  "updatedDate": "2026-12-18",
+  "cores": [
+    {
+      "coreSo": "libmgba_libretro_android.so",
+      "displayName": "mGBA",
+      "platformLabel": "GBA",
+      "buildbotZip": "mgba_libretro_android.so.zip",
+      "bundledDate": "2026-12-17",
+      "bundledEpochMs": 1797493136000
+    },
+    {
+      "coreSo": "libsnes9x_libretro_android.so",
+      "displayName": "Snes9x",
+      "platformLabel": "SNES",
+      "buildbotZip": "snes9x_libretro_android.so.zip",
+      "bundledDate": "2026-12-17",
+      "bundledEpochMs": 1797489560000
+    },
+    {
+      "coreSo": "libfceumm_libretro_android.so",
+      "displayName": "FCEUmm",
+      "platformLabel": "NES",
+      "buildbotZip": "fceumm_libretro_android.so.zip",
+      "bundledDate": "2026-12-17",
+      "bundledEpochMs": 1797488500000
+    },
+    {
+      "coreSo": "libgambatte_libretro_android.so",
+      "displayName": "Gambatte",
+      "platformLabel": "GBC",
+      "buildbotZip": "gambatte_libretro_android.so.zip",
+      "bundledDate": "2026-12-17",
+      "bundledEpochMs": 1797498372000
+    },
+    {
+      "coreSo": "libgenesis_plus_gx_libretro_android.so",
+      "displayName": "Genesis Plus GX",
+      "platformLabel": "MD",
+      "buildbotZip": "genesis_plus_gx_libretro_android.so.zip",
+      "bundledDate": "2026-12-17",
+      "bundledEpochMs": 1797498266000
+    },
+    {
+      "coreSo": "libmupen64plus_next_gles3_libretro_android.so",
+      "displayName": "Mupen64Plus-Next",
+      "platformLabel": "N64",
+      "buildbotZip": "mupen64plus_next_gles3_libretro_android.so.zip",
+      "bundledDate": "2026-12-17",
+      "bundledEpochMs": 1797500758000
+    },
+    {
+      "coreSo": "libmame2003_plus_libretro_android.so",
+      "displayName": "MAME 2003-Plus",
+      "platformLabel": "Arcade",
+      "buildbotZip": "mame2003_plus_libretro_android.so.zip",
+      "bundledDate": "2026-12-18",
+      "bundledEpochMs": 1797556774000
+    },
+    {
+      "coreSo": "libfbneo_libretro_android.so",
+      "displayName": "FinalBurn Neo",
+      "platformLabel": "Arcade",
+      "buildbotZip": "fbneo_libretro_android.so.zip",
+      "bundledDate": "2026-12-17",
+      "bundledEpochMs": 1797527550000
+    }
+  ]
+}

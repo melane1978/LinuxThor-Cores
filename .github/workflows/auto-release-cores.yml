@@ -1,0 +1,127 @@
+name: Auto-Update & Release Thor Cores
+
+on:
+  schedule:
+    # Check Libretro Buildbot every 6 hours and publish immediately when any core updates
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: 'Force build and publish even if no cores changed'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-release-cores
+  cancel-in-progress: false
+
+jobs:
+  check-and-release:
+    name: Check Buildbot & Release Core Pack
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check Libretro Buildbot for newer cores
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_RELEASE: ${{ github.event.inputs.force_release || 'false' }}
+        run: python3 scripts/check_updates.py
+
+      - name: Set up JDK 17
+        if: steps.check.outputs.needs_release == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        if: steps.check.outputs.needs_release == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Download latest arm64-v8a Libretro cores
+        if: steps.check.outputs.needs_release == 'true'
+        run: |
+          chmod +x scripts/update_libretro_cores.sh
+          ./scripts/update_libretro_cores.sh
+
+      - name: Compute release version
+        if: steps.check.outputs.needs_release == 'true'
+        id: ver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DATE_TAG="$(date -u +%Y.%m.%d)"
+          HOUR_TAG="$(date -u +%H)"
+          # Monotonic versionCode: YYMMDDHH (fits comfortably in signed 32-bit int)
+          VCODE="$(date -u +%y%m%d%H)"
+          if gh release view "v${DATE_TAG}" >/dev/null 2>&1; then
+            VNAME="${DATE_TAG}.${HOUR_TAG}"
+          else
+            VNAME="${DATE_TAG}"
+          fi
+          echo "version_name=${VNAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VCODE}" >> "$GITHUB_OUTPUT"
+          echo "Release version: v${VNAME} (versionCode=${VCODE})"
+
+      - name: Decode release signing keystore
+        if: steps.check.outputs.needs_release == 'true'
+        env:
+          CORES_KEYSTORE_BASE64: ${{ secrets.CORES_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$CORES_KEYSTORE_BASE64" ]; then
+            echo "ERROR: Missing CORES_KEYSTORE_BASE64 secret. Configure signing secrets first." >&2
+            exit 1
+          fi
+          echo "$CORES_KEYSTORE_BASE64" | base64 -d > /tmp/cores-release.jks
+
+      - name: Build signed release APK
+        if: steps.check.outputs.needs_release == 'true'
+        env:
+          CORES_KEYSTORE_PATH: /tmp/cores-release.jks
+          CORES_KEYSTORE_PASSWORD: ${{ secrets.CORES_KEYSTORE_PASSWORD }}
+          CORES_KEY_ALIAS: ${{ secrets.CORES_KEY_ALIAS }}
+          CORES_KEY_PASSWORD: ${{ secrets.CORES_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -PcoresVersionCode="${{ steps.ver.outputs.version_code }}" \
+            -PcoresVersionName="${{ steps.ver.outputs.version_name }}" \
+            --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk \
+            "LinuxThor-Cores-v${{ steps.ver.outputs.version_name }}.apk"
+
+      - name: Verify APK contains all 8 arm64-v8a cores
+        if: steps.check.outputs.needs_release == 'true'
+        run: |
+          APK="LinuxThor-Cores-v${{ steps.ver.outputs.version_name }}.apk"
+          CORE_COUNT="$(unzip -l "$APK" | grep -c 'lib/arm64-v8a/lib.*_libretro_android\.so' || true)"
+          echo "Bundled core count: ${CORE_COUNT}"
+          if [ "$CORE_COUNT" -ne 8 ]; then
+            echo "ERROR: Expected 8 arm64-v8a cores inside $APK, found $CORE_COUNT" >&2
+            exit 1
+          fi
+          ls -lh "$APK"
+
+      - name: Publish GitHub Release
+        if: steps.check.outputs.needs_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VNAME="${{ steps.ver.outputs.version_name }}"
+          gh release create "v${VNAME}" \
+            "LinuxThor-Cores-v${VNAME}.apk" \
+            "app/src/main/assets/thor_cores.json" \
+            --title "LinuxThor Cores v${VNAME}" \
+            --notes-file release-notes.md
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f /tmp/cores-release.jks
