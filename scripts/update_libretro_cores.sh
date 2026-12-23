@@ -23,17 +23,34 @@ CORES=(
 
 TODAY="$(date -u +%Y-%m-%d)"
 JSON_ENTRIES=""
+tmp_zip=""
+trap 'rm -f "${tmp_zip}"' EXIT
 
 for entry in "${CORES[@]}"; do
   IFS="|" read -r platform display so_name <<< "$entry"
   zip_name="${so_name}.zip"
   url="${BASE_URL}/${zip_name}"
   tmp_zip="$(mktemp)"
+  out_so="${JNI_DIR}/lib${so_name}"
 
   echo "Fetching ${display} (${platform})..."
-  headers="$(curl -fsSL -D - -o "$tmp_zip" "$url" | tr -d '\r')"
-  unzip -p "$tmp_zip" "$so_name" > "${JNI_DIR}/lib${so_name}"
+  headers="$(curl --proto '=https' --tlsv1.2 -fsSL -D - -o "$tmp_zip" "$url" | tr -d '\r')"
+  unzip -p "$tmp_zip" "$so_name" > "$out_so"
   rm -f "$tmp_zip"
+  tmp_zip=""
+
+  # Verify the extracted file is a valid 64-bit ARM (aarch64) ELF shared library
+  python3 - "$out_so" <<'PY'
+import struct, sys
+path = sys.argv[1]
+with open(path, "rb") as f:
+    hdr = f.read(20)
+if len(hdr) < 20 or hdr[:4] != b"\x7fELF" or hdr[4] != 2 or hdr[5] != 1:
+    sys.exit(f"ERROR: {path} is not a 64-bit little-endian ELF binary")
+e_type, e_machine = struct.unpack("<HH", hdr[16:20])
+if e_type != 3 or e_machine != 183:
+    sys.exit(f"ERROR: {path} unexpected ELF type={e_type} machine={e_machine} (expected ET_DYN/EM_AARCH64)")
+PY
 
   last_mod="$(echo "$headers" | awk 'BEGIN{IGNORECASE=1} /^Last-Modified:/{sub(/^[^:]+:[ ]*/,""); print; exit}')"
   if [ -n "$last_mod" ]; then
